@@ -41,20 +41,18 @@ Compose, Tailscale, and your user in the `docker` group (no sudo needed).
 
 ### 1. Copy the code to the server
 
-**For now (no commits yet):** copy your working folder with rsync from your computer:
+The code lives in the private GitHub repo `RyChi3005/rychi-handcrafting`. On `ubuntu-hpe` it is
+cloned at `/home/terry/rychi` with a read-only deploy key (`~/.ssh/rychi_deploy`, registered on
+the repo as `ubuntu-hpe-readonly`; the clone's `core.sshCommand` already uses it).
 
 ```bash
-rsync -av --delete \
-  --exclude node_modules --exclude .venv --exclude .next --exclude /data --exclude /.superpowers \
-  --exclude .git --exclude .env --exclude '.env.local' --exclude __pycache__ --exclude .DS_Store \
-  ./ terry@hpe-ubuntu.tail4ed3a9.ts.net:/home/terry/rychi/
+# first time (another machine: add its own read-only deploy key first)
+git clone git@github.com:RyChi3005/rychi-handcrafting.git /home/terry/rychi
+# to update
+cd /home/terry/rychi && git pull && docker compose up -d --build
 ```
 
-`.env` is excluded so the server's settings are never overwritten or deleted. Run the same
-command again to update, then rebuild (`docker compose up -d --build`, step 4).
-
-**Later, once the code is committed:** `git clone <repo> /home/terry/rychi` once, and
-`git pull` to update.
+`.env` is git-ignored, so pulling never touches the server's settings.
 
 ### 2. Make the data folders
 

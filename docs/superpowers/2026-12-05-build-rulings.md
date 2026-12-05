@@ -1,0 +1,93 @@
+# Build rulings — RyChi library platform (2026-12-04 → 12-05)
+
+Decisions taken during the subagent-driven build, in order, with what each costs if wrong. Copied from the build ledger before it was deleted.
+
+-  Ruling: no git commits, no worktree. Work happens in the main working tree; each task's BASE/HEAD are git TREE snapshots (`snap.sh`, separate index file, no refs), reviewed with `package.sh BASE HEAD OUT` — owner said no commits until all 3 apps are ready — cost if wrong: none to history; snapshots are unreferenced objects.
+-  Ruling: implementers must NOT run `git commit`, `git add` on the real index, `git stash`, `git reset`, `git checkout` or `git clean` — protects the owner's staged state.
+- | Pair / task | Produces vs consumes | Finding | Ruling |
+- Ruling: T1 moves `scripts/check-ai.mjs` to `backend/scripts/check-ai.mjs` unchanged; T3 replaces it with check_ai.py and deletes the .mjs — keeps reference available — cost: none
+- Ruling: T2 creates root docker-compose.yml with only the `postgres` service (postgres:17, port 127.0.0.1:55432 for tests, volume pgdata); T14 extends it and removes the host port — cost: small rework in T14
+- Ruling: T2 adds `provenance: dict` (JSON, default {}) to ItemImage too — cost: one column
+- Ruling: port all 3 — cost: none
+- Ruling: slow test uses `client/assets/20261022_212425.jpg` and skips if missing — cost: none
+- Ruling: T13 may add `exports` to client/package.json if needed — cost: small
+-   - Ruling: lockfile regenerated at root by workspace install — expected for workspaces — cost: transitive version drift, caught by build/tests
+-   - Ruling: cutout.py stale ROOT → fixed in T5; root workspaces "admin" → T13; client ai:check script → remove in T3 (backend owns check_ai) 
+-   - Ruling: T2 minors folded into T3 dispatch (delete egg-info + ignore *.egg-info; conftest guard DB name ends _test; README `cd backend`). Job (status,run_after) index → T8; SlugHistory.slug index → T6; SyncState singleton → T7.
+-   - Ruling: XFF trust OK — backend is internal-only; only the client proxy (which sets XFF from cf-connecting-ip in T12) reaches it — cost if wrong: rate limit bypass, low
+-   - Ruling: no RED evidence accepted; reviewer checks tests are behavioural
+-  T5 fix1 HEAD tree b40790ed17007e8a532fd72cec50f0d806013a36; Ruling: one full-size HEIC decode by pillow-heif accepted (~600 MB peak for 200 MP, single worker, one job at a time) — cost if wrong: OOM on very small server; mitigate with mem limit doc in T14
+-   - Ruling: T6 creates backend/app/jobs.py with `enqueue(session, kind, target_id, run_after=None)` deduped against queued/running (kind,target_id) + test_enqueue_dedupes, because split (T6) and sync (T7) enqueue before T8; T8 extends jobs.py (claim/run) — cost: none
+-   - Ruling: SlugHistory.slug index added by T10's migration 0002 (with DeletedAsset) — cost: none
+-   - Ruling (T7): Immich endpoints — GET /api/albums (find by albumName), GET /api/albums/{id} (assets unless withoutAssets=true); if `assets` missing/shorter than assetCount (newer Immich deprecates embedded assets) page through POST /api/search/metadata {albumIds:[id], page, size}; download GET /api/assets/{id}/original; header x-api-key. Owner's Immich version unknown — cost if wrong: one adapter fix at deploy, caught by e2e/ check script
+-   - Ruling (T6, plan-mandated finding): spec "links never break" wins — add nullable `SlugHistory.old_item_id` + index on slug_history.slug and old_item_id via migration 0002_slug_redirects (T10's DeletedAsset migration becomes 0003); merge records others' ids; resolve_ref falls back to old_item_id → (main, False); merge cancels queued describe/process jobs of deleted items (supersedes earlier "slug index in T10" ruling) — cost: one extra migration
+-   - Ruling: pagination nextPage-repeat guard promoted into fix round (worker hang = silent failure anti-goal)
+-   - Ruling (T8): extend existing backend/app/jobs.py (from T6) instead of creating app/pipeline/jobs.py; test_enqueue_dedupes already exists — cost: path differs from plan
+-   - Ruling (T9, pre-dispatch): media served `immutable` but re-run cutout rewrites same filenames → T9 makes item_out add `?v=<cutout.png mtime int>` to every src so caches bust — cost: one stat per image per render (small library)
+-   - Ruling (T10, pre-dispatch): migration is 0003_deleted_assets (0002 used by T6). Owner hide must survive sync: admin hide/unhide sets provenance["hidden"]="owner" on item (and image PATCH hidden on image); sync_once must not unhide images/items whose provenance hidden == owner (addresses T7 deferred minor) — cost: small sync change
+-   - Ruling: AI gets cutout flattened on white — vision models mishandle alpha — cost: none
+-   - Ruling: describe retry every 30 min forever while AI unconfigured accepted (cheap, self-heals)
+-   - Ruling: crash-loop never reaching failed is a real gap (silent-failure anti-goal) → fix round unless review covers it
+-   - Ruling: T8 minors #1 (reschedule same job row, no revalidate on placeholder re-apply) and #2 (alt written to images[0] not the described image) promoted into fix round — table growth / wrong alt are real defects — cost: small
+-   - Ruling (T9): include public router now; admin router added by T10 (brief lists both) — cost: none
+-   - Ruling: split publishes the new item with placeholder when image ready+visible — otherwise split photo vanishes — cost: placeholder name briefly public
+-   - Ruling: T10 minors #1/#2 (update_visibility after merge and split) promoted into fix round — same code path as Important #2 — cost: small
+-   - Ruling (T12, pre-dispatch): backend-api compose service arrives in T14 → T12 verification runs backend locally: `cd backend && MEDIA_DIR=../data/media DATABASE_URL=…/rychi .venv/bin/uvicorn app.api.main:app --port 8000` after `alembic upgrade head` + `python -m app.seed` on the dev DB `rychi` — cost: none
+-   - Ruling (T12): client product assets (client/assets/*.jpg|webp|mp4 and cutout/) no longer referenced after catalog.ts deletion get removed from client (seed copies live in backend/seed); keep any still imported (hero/brand) — cost: none, originals preserved in backend/seed
+-   - Ruling (T11): seed all 16 whole photos (14 items, 16 images) — spec intent is 'whole photos only, detail crops dropped'; '15' was a plan miscount — cost: none
+-   - Ruling: legacy /collections/<old-slug> links (pre-id URLs) should keep working — seed records each charm's old catalog slug in SlugHistory and resolve_ref falls back to exact SlugHistory.slug when the ref has no leading id → (item, False) — spec "links never break" — cost: small; goes into T11 fix round
+-   - Ruling: smoky loop video dropped per spec non-goal; 34 MB seed images accepted (owner originals, needed for re-cutout)
+-   - Ruling (T13, pre-dispatch): admin must preview originals and hidden/failed images, which public /media refuses → T13 adds backend `GET /admin/media/{image_id}/{name}` behind admin auth (allows original.jpg, any image status) + test, and an admin Next route proxying it server-side with the token — cost: small backend addition in T13
+-   - Ruling (T13): isAllowed("any@x", undefined) === true means an unset ADMIN_ALLOWED_LOGINS allows any tailnet login — matches brief; README (T14) must tell the owner to set it
+-   - Ruling: partialPrefetching off globally, prefetch="partial" on layout — real 308/404 status on first visit matters for old links — cost: perf nuance
+-   - Ruling: getItem "unavailable" state, in-memory last-good library accepted (single self-hosted process)
+-   - Ruling: keep both video files; owner decides (list in final summary); root README → T14
+-   - Ruling (T12): custom-request flow may keep "RyChi will confirm design, price and availability" / budget wording — it describes the email conversation for commissions, not on-site selling; library pages carry no price — cost: owner may want it removed (flag in summary)
+-   - Ruling: asset deletions from client/assets were pre-authorized (T12 pre-dispatch ruling; copies in backend/seed/images verified)
+-   - Ruling: promote revalidate {expire: 0} (owner edits visible immediately; T13 Step 5 relies on it) and VI "Cách hỏi mua" shop wording into fix round
+-   - Ruling: implement alt-text translate (backend extension) rather than waive — spec lists alt text as bilingual free text — cost: small backend change
+-   - Ruling: add sort_order numeric input in editor (spec Library "sort order"; backend already accepts) — cost: small
+-   - Ruling: llama-swap down must be visible → status() includes queued jobs with last_error as "Retrying: …" — spec anti-goal "silent gaps"
+-   - T14 carry: admin port 3001 must not be published beyond 127.0.0.1 / tailscale serve (Tailscale-User-Login header spoofable on direct access); verify one Server Action through tailscale serve (allowedOrigins may be needed); README: ADMIN_TOKEN, BACKEND_URL, ADMIN_ALLOWED_LOGINS (set it!), ADMIN_DEV_USER (dev only), ADMIN_TIME_ZONE
+-  USER (2026-12-05): "do not need to setup docker here, I'll set it up elsewhere"
+-   - Ruling (T14): still write Dockerfiles, docker-compose.yml, .env.example, README deploy steps (owner deploys on home server), but NEVER build images or run containers on this Mac; T14 end-to-end check uses local processes + fakes; dev Postgres container (127.0.0.1:55432) is removed at final cleanup — cost if wrong: owner wanted no Docker files at all (easy to delete)
+-  USER (2026-12-05): deployment target = Ubuntu VM ubuntu-hpe (Proxmox hpe VM120), ssh via Razer jump (see conversation). Verified: ssh ok; 3000/3001 free; tailscale serve :443 / → 127.0.0.1:18789 (must preserve); compose project frigate exists; / 23G free (backed up), /mnt/data 766G (not backed up)
+-   - Ruling: admin via tailscale serve --https=8443 (443 taken); client bound to LAN/tailnet only (no tunnel until owner asks); pgdata+media → /home/terry/rychi-data (backed up), models → /mnt/data/rychi/models; compose name: rychi; deploy by rsync working tree (no commits yet); CPU-only (V100 driver mismatch) — sent to T14 implementer mid-task
+-  USER: "llama is there, in that machine" → verified llama-swap 0.0.0.0:11434 on VM, models gemma4-12b + qwen38-27b (both mmproj/vision); GPU works for llama.cpp despite NVML mismatch (55 tok/s); cold load 2m18s
+-   - Ruling: models gemma4-12b (text+vision), timeout 300000, send chat_template_kwargs enable_thinking=false (reasoning ate max_tokens → empty content, verified) via LLAMA_SWAP_DISABLE_THINKING=true — sent to T14 implementer
+-  USER: TrueNAS has tailscale too → found msi-truenas-scale (LAN 192.168.27.199, ts 100.112.40.1); Immich v3.3.3 at :30041 (pong). OpenAPI check: /albums, /albums/{id} (no `assets` in v3 → search/metadata fallback is primary path, already implemented), /search/metadata (albumIds/page/size; response assets.items/nextPage), /assets/{id}/original — all present; field names match backend
+-   - Ruling: IMMICH_URL=http://192.168.27.199:30041 (same LAN; tailnet fallback) — still need read-only API key + ADMIN_ALLOWED_LOGINS from owner
+-   - USER decision: "trust the tailnet I think, tailnet only mine" → Ruling: add ADMIN_TRUST_TAILNET=true + ADMIN_TRUSTED_USER=owner (header-less requests allowed as that name; header present still checked against allowlist); safety relies on 127.0.0.1:3001 + tailscale serve only — sent to T14 implementer. Spec deviation (ADMIN_ALLOWED_LOGINS) owner-approved.
+-   - Ruling: assist gets own ≤90s AI budget, client proxy ≈100s — Cloudflare 100s limit; cost: slow cold model → assist falls back to non-AI draft
+-   - Ruling: slug redirects 307 instead of 308 — avoid cached loop on rename-back; cost: weaker SEO
+-   - Ruling: fix all listed minors in the single fix wave (cheap, pre-tunnel gates included)
+-  USER: push git + clone at hpe → private repo RyChi3005/rychi-handcrafting (org admin: SE-Terry). First commit authorized by this request; do after final fix re-review. VM clones via read-only deploy key. Ensure .superpowers (currently NOT ignored), data/, .env, .claude/settings.local.json, .DS_Store excluded.
+-   - Ruling: load-bearing → one narrow follow-up (outside the single-wave rule): adopt reviewer's narrow rule (metal phrases + currency-with-number + availability; bare colour words allowed), matched term in retry error, seed phrases + "xanh bạc hà" must-pass tests; describe_item stops retrying when all AI-writable text fields are owner-provenance. Verified by controller via focused tests (no further review seat) — cost if wrong: a price/material phrase slips through on LAN-only site; owner can edit
+
+## Deferred minors (left by the final review triage)
+
+- Task 3: minor (deferred): _NUMBER regex should be ASCII-only (re.ASCII) to match TS
+- Task 3: minor (deferred): llama_swap /models body list → AttributeError; guard isinstance(dict)
+- Task 3: minor (deferred): check_ai.py None ids in join / uncaught ValueError; imports private _headers
+- Task 3: minor (deferred): test_chat_not_configured leaks settings cache on failure
+- Task 3: minor (deferred): image MIME only png/jpeg; no test for vision_model selection with images
+- Task 4: minor (deferred): no test pinning AssistError propagation from describe_image; no test for description/alt caps
+- Task 4: minor (deferred): no post-filter for price/material words — prompt-only (as brief)
+- Task 5: minor (deferred): variants upscale cutouts narrower than 1600 (w1600 may be upscaled) — final review triage
+- Task 5: minor (deferred): cut() re-runs exif_transpose (extra full-size copy)
+- Task 5: minor (deferred): slow BiRefNet test never run — run before release (model not on dev Mac)
+- Task 6: minor (deferred): redundant SlugHistory rows when slug == current; "0012-x" leading-zero canonical; owner_edit can't clear form / no type checks featured, sort_order; enqueue race w/o partial unique index; no run_after test
+- Task 7: minor (deferred): sync re-add unhides images an owner might hide manually (no admin image-hide control planned yet — T10 watch); owner-hidden item republished on re-add
+- Task 7: minor (deferred): not-yet-published item losing its image → hidden; on re-add stays hidden until process (T8 check)
+- Task 7: minor (deferred): no tests for 403 / ConnectError; generator-with-side-effect in sync.py:192
+- Task 8: minor (deferred): item.error cleared by one image success hides failed sibling at item level
+- Task 8: minor (deferred): enqueue dedupe race w/o partial unique index (admin enqueues in T10)
+- Task 8: minor (deferred): test_revalidate_skipped_without_url asserts nothing; httpx.InvalidURL escapes revalidate
+- Task 8: minor (deferred): main image chosen before AI call — owner hide/reorder mid-call sends alt to non-main image; process_image alt goes to processed image even if hidden/non-first; rare double-attempt on >30 min job raising between rollback and fail
+- Task 9: minor (deferred): ?v token from cutout mtime only; slug None gives "5-" ref; w960 media test only as 404
+- Task 10: minor (deferred): delete can leave orphan media if a job is running; empty PATCH commits+revalidates; in_(dict) style
+- Task 10: minor (deferred): merging an owner-hidden item into a published main reveals its photos — explicit owner action, acceptable
+- Task 11: minor (deferred): seed re-encodes JPEG originals q90; orphan media on partial failure; owner should check 3 uncertain tags (heart on smoky loop, flower on pearl bow, rose vs blush on pink bow)
+- Task 11: minor (deferred): items.slug has no index (tiny table)
+- Task 12: minor (deferred): assist proxy reads whole body before size cap; colour/motif filter groups render with only "All"; old /customize?from=<old-slug> no longer preselects; no tests for media whitelist/token/getItem fallback; MODULE_TYPELESS_PACKAGE_JSON test warnings (pre-existing)
+- Task 13: minor (deferred): traversal test with %2F hits router not handler; PhotoStrip rotate-180 arrow; browser visual check of drag/dialogs pending (Chrome ext unavailable)
