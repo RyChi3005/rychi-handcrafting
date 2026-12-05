@@ -1,0 +1,24 @@
+# Local development only: Postgres for the backend and its tests, on 127.0.0.1:55432.
+#   docker compose -f docker-compose.dev.yml up -d postgres
+# Production (docker-compose.yml) publishes no database port; this file is not used there.
+# The project name comes from the folder name, so an existing dev database volume is kept.
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: rychi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rychi-dev}
+      POSTGRES_DB: rychi
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rychi -d rychi"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

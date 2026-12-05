@@ -1,0 +1,545 @@
+@import "tailwindcss";
+
+/*
+ * RyChi theme tokens.
+ * Dark ("velvet box") is the brand default; light ("open box") is the alternate.
+ * Every text/surface pairing below was measured for WCAG AA (see README → Theme).
+ */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  /* Surfaces */
+  --canvas: #081f1b; /* forest green */
+  --surface: #0f302a; /* deep teal */
+  --raised: #16483f; /* teal green */
+  --velvet-a: #0d2a25;
+  --velvet-b: #071a16;
+  /* Text */
+  --ink: #f4f6ef; /* soft ivory */
+  --ink-2: #acbeb5; /* muted mint gray */
+  --emphasis: #d6f0df; /* pale mint */
+  --on-emphasis: #081f1b;
+  --sage: #a6b59a;
+  --olive: #839066;
+  /* Metal */
+  --silver: #c9d7d4;
+  --silver-dim: rgb(201 215 212 / 0.28);
+  --line: rgb(201 215 212 / 0.16); /* decorative hairline */
+  --field-line: #7fa39b; /* meaningful boundary ≥3:1 */
+  /* Product-derived accents */
+  --lilac: #cdb8e6;
+  --blush: #f0c4d0;
+  /* States */
+  --danger: #f5a8a0;
+  --focus: #d6f0df;
+  --glow: rgb(64 190 165 / 0.34);
+  --glow-2: rgb(205 184 230 / 0.14);
+  --scrim: rgb(3 14 12 / 0.72);
+  --shadow: 0 30px 80px -30px rgb(0 0 0 / 0.7);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #eef2ea;
+  --surface: #e3ebe3;
+  --raised: #d3e2d7;
+  --velvet-a: #dfe9e1;
+  --velvet-b: #cfdfd4;
+  --ink: #0b2620;
+  --ink-2: #3a554d;
+  --emphasis: #0f302a;
+  --on-emphasis: #f4f6ef;
+  --sage: #56664b;
+  --olive: #5f6b45;
+  --silver: #4f6b65;
+  --silver-dim: rgb(79 107 101 / 0.35);
+  --line: rgb(15 48 42 / 0.14);
+  --field-line: #5f7a74;
+  --lilac: #6a4c96;
+  --blush: #9c4464;
+  --danger: #a3322a;
+  --focus: #0f302a;
+  --glow: rgb(52 168 146 / 0.42);
+  --glow-2: rgb(160 130 200 / 0.24);
+  --scrim: rgb(11 38 32 / 0.45);
+  --shadow: 0 30px 70px -34px rgb(11 38 32 / 0.45);
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-emphasis: var(--emphasis);
+  --color-on-emphasis: var(--on-emphasis);
+  --color-sage: var(--sage);
+  --color-olive: var(--olive);
+  --color-silver: var(--silver);
+  --color-line: var(--line);
+  --color-field-line: var(--field-line);
+  --color-lilac: var(--lilac);
+  --color-blush: var(--blush);
+  --color-danger: var(--danger);
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-sans: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html {
+  background: var(--canvas);
+  overflow-x: clip;
+  scrollbar-color: var(--raised) var(--canvas);
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 5rem;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  overflow-x: clip;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-variation-settings: "SOFT" 60, "WONK" 0;
+  text-wrap: balance;
+  letter-spacing: -0.01em;
+  line-height: 1.08;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+::selection {
+  background: var(--lilac);
+  color: var(--canvas);
+}
+
+@layer components {
+/* ——— Buttons ——— */
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.75rem 1.4rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.18s var(--ease-out-soft), background-color 0.2s ease,
+    border-color 0.2s ease, color 0.2s ease;
+  isolation: isolate;
+  overflow: hidden;
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn-primary {
+  background: var(--emphasis);
+  color: var(--on-emphasis);
+}
+.btn-primary:hover {
+  background: color-mix(in oklab, var(--emphasis) 88%, var(--ink));
+}
+.btn-secondary {
+  border: 1px solid var(--field-line);
+  color: var(--ink);
+  background: transparent;
+}
+.btn-secondary:hover {
+  border-color: var(--silver);
+  background: color-mix(in oklab, var(--surface) 70%, transparent);
+}
+.btn-quiet {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--silver-dim);
+  text-underline-offset: 0.3em;
+  min-height: 2.75rem;
+  padding-inline: 0.25rem;
+  border-radius: 6px;
+}
+.btn-quiet:hover {
+  text-decoration-color: var(--ink);
+}
+.btn[disabled],
+.btn[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Light sweep — the one "bling" moment on the primary action. */
+.btn-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    105deg,
+    transparent 35%,
+    rgb(255 255 255 / 0.55) 50%,
+    transparent 65%
+  );
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .btn-shine:hover::after {
+    transform: translateX(120%);
+    transition: transform 0.7s var(--ease-out-soft);
+  }
+}
+
+/* ——— Jewel frame: silver hairline, velvet lining, teal pool of light ——— */
+.jewel {
+  position: relative;
+  isolation: isolate;
+}
+.jewel-glow {
+  position: absolute;
+  inset: -12% -4%;
+  z-index: -1;
+  background: radial-gradient(
+      closest-side at 45% 50%,
+      var(--glow),
+      transparent 72%
+    ),
+    radial-gradient(closest-side at 75% 25%, var(--glow-2), transparent 70%);
+  filter: blur(8px);
+  pointer-events: none;
+}
+.jewel-frame {
+  position: relative;
+  border-radius: 1.75rem;
+  padding: 1px;
+  background: linear-gradient(
+    140deg,
+    var(--silver) 0%,
+    var(--silver-dim) 18%,
+    transparent 42%,
+    transparent 62%,
+    var(--silver-dim) 82%,
+    var(--silver) 100%
+  );
+  box-shadow: var(--shadow);
+}
+.jewel-lining {
+  position: relative;
+  overflow: hidden;
+  border-radius: calc(1.75rem - 1px);
+  background: radial-gradient(
+    120% 90% at 30% 20%,
+    var(--velvet-a),
+    var(--velvet-b)
+  );
+}
+/* soft inner vignette that frames the photo without hiding translucent beads */
+.jewel-lining::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05),
+    inset 0 0 40px 6px rgb(0 0 0 / 0.18);
+  pointer-events: none;
+}
+.jewel-sweep {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 40%,
+    rgb(255 255 255 / 0.16) 50%,
+    transparent 60%
+  );
+  transform: translateX(-110%);
+}
+.jewel-sweep[data-play="load"] {
+  animation: sweep 1.6s 0.6s var(--ease-out-soft) both;
+}
+@media (hover: hover) {
+  .jewel:hover .jewel-sweep[data-play="hover"] {
+    transform: translateX(110%);
+    transition: transform 1s var(--ease-out-soft);
+  }
+  .jewel-lift {
+    transition: transform 0.5s var(--ease-out-soft);
+  }
+  .jewel:hover .jewel-lift {
+    transform: translateY(-4px);
+  }
+}
+@media (min-width: 768px) {
+  .jewel-glow {
+    inset: -12% -10%;
+  }
+}
+@keyframes sweep {
+  to {
+    transform: translateX(110%);
+  }
+}
+
+/* ——— Four-point glints ——— */
+.glint {
+  position: absolute;
+  color: var(--silver);
+  pointer-events: none;
+  filter: drop-shadow(0 0 6px rgb(214 240 223 / 0.55));
+  animation: twinkle 2.6s var(--ease-out-soft) both;
+  animation-iteration-count: 2;
+}
+[data-theme="light"] .glint {
+  filter: drop-shadow(0 0 4px rgb(255 255 255 / 0.9));
+}
+@keyframes twinkle {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-20deg);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0.75;
+    transform: scale(0.85) rotate(8deg);
+  }
+}
+
+/* ——— Silver rule with a localized highlight ——— */
+.silver-rule {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--silver-dim) 20%,
+    var(--silver) 50%,
+    var(--silver-dim) 80%,
+    transparent
+  );
+}
+
+/* ——— Form fields ——— */
+.field {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.7rem 0.95rem;
+  border-radius: 0.85rem;
+  background: var(--canvas);
+  border: 1px solid var(--field-line);
+  color: var(--ink);
+  font-size: 1rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.field::placeholder {
+  color: var(--ink-2);
+  opacity: 0.85;
+}
+.field:hover {
+  border-color: var(--silver);
+}
+.field:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus) 35%, transparent);
+}
+.field[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+textarea.field {
+  line-height: 1.55;
+  resize: vertical;
+}
+
+/* Selectable chip (checkbox/radio styled) */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.95rem 0.45rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.92rem;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+  user-select: none;
+}
+.chip:hover {
+  border-color: var(--field-line);
+}
+.chip:has(input:checked) {
+  border-color: var(--silver);
+  background: var(--raised);
+}
+.chip:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.chip-check {
+  display: grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--field-line);
+  flex: none;
+}
+.chip:has(input:checked) .chip-check {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--canvas);
+}
+
+.sr-only-focusable:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Intro reveal for the hero only (single orchestrated moment) */
+.rise {
+  animation: rise 0.9s var(--ease-out-soft) both;
+}
+@keyframes rise {
+  from {
+    opacity: 0.5;
+    transform: translateY(12px);
+  }
+}
+@keyframes settle {
+  from {
+    opacity: 0.55;
+    transform: scale(1.015);
+  }
+}
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* Static highlight instead of an animated sweep */
+  .jewel-sweep,
+  .btn-shine::after {
+    display: none;
+  }
+  .glint {
+    opacity: 0.8;
+  }
+  .jewel-frame {
+    background: linear-gradient(
+      140deg,
+      var(--silver) 0%,
+      var(--silver-dim) 22%,
+      transparent 45%,
+      transparent 60%,
+      var(--silver-dim) 80%,
+      var(--silver) 100%
+    );
+  }
+}
+
+@layer components {
+/* ——— Sheet (native dialog) ——— */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+.sheet {
+  position: fixed;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  max-width: none;
+  max-height: none;
+  background: transparent;
+  color: var(--ink);
+  overscroll-behavior: contain;
+}
+.sheet::backdrop {
+  background: var(--scrim);
+  backdrop-filter: blur(3px);
+}
+.sheet-body {
+  height: 100%;
+  overflow-y: auto;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.sheet[data-side="right"] {
+  inset: 0 0 0 auto;
+  width: min(30rem, 100vw);
+  height: 100dvh;
+}
+.sheet[data-side="right"] .sheet-body {
+  border-left: 1px solid var(--silver-dim);
+}
+.sheet[data-side="top"] {
+  inset: 0 0 auto 0;
+  width: 100vw;
+  max-height: 100dvh;
+}
+.sheet[data-side="top"] .sheet-body {
+  border-bottom: 1px solid var(--silver-dim);
+  border-radius: 0 0 1.5rem 1.5rem;
+}
+.sheet[open] {
+  animation: sheet-in-right 0.38s var(--ease-out-soft);
+}
+.sheet[data-side="top"][open] {
+  animation-name: sheet-in-top;
+}
+.sheet[open]::backdrop {
+  animation: fade-in 0.3s ease;
+}
+@keyframes sheet-in-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes sheet-in-top {
+  from {
+    transform: translateY(-100%);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+}

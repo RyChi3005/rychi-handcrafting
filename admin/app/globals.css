@@ -1,0 +1,61 @@
+/* The client's theme: Tailwind, colour tokens (dark/light) and shared component classes. */
+@import "@rychi/client/theme.css";
+@source "../";
+
+@layer components {
+  /* Status chip for items and photos. */
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.1rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: lowercase;
+    background: var(--canvas);
+    color: var(--ink-2);
+  }
+  .status[data-status="published"],
+  .status[data-status="ready"] {
+    color: var(--emphasis);
+    border-color: var(--field-line);
+  }
+  .status[data-status="hidden"] {
+    color: var(--lilac);
+  }
+  .status[data-status="failed"] {
+    color: var(--danger);
+    border-color: var(--danger);
+  }
+  .status[data-status="new"],
+  .status[data-status="processing"] {
+    color: var(--blush);
+  }
+  /* "AI" / "Edited by you" provenance badge. */
+  .badge {
+    display: inline-flex;
+    padding: 0 0.5rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    border: 1px solid var(--line);
+    color: var(--ink-2);
+  }
+  .badge[data-by="owner"] {
+    color: var(--emphasis);
+    border-color: var(--field-line);
+  }
+  .btn-sm {
+    min-height: 2.25rem;
+    padding: 0.4rem 0.9rem;
+    font-size: 0.85rem;
+  }
+  .checker {
+    background-color: var(--surface);
+    background-image: conic-gradient(var(--raised) 25%, transparent 0 50%, var(--raised) 0 75%, transparent 0);
+    background-size: 18px 18px;
+  }
+}

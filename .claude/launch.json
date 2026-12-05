@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "rychi", "runtimeExecutable": "npm", "runtimeArgs": ["run", "start", "-w", "client", "--", "-p", "3210"], "port": 3210 }
+  ]
+}

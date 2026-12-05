@@ -1,0 +1,193 @@
+# RyChi on the home server. Settings come from .env (copy .env.example; see README).
+#   docker compose up -d --build                    everything except the tunnel
+#   docker compose --profile tunnel up -d --build   ...plus Cloudflare Tunnel for the public site
+#
+# Reachable from outside Docker:
+#   client  ${CLIENT_BIND:-127.0.0.1}:${CLIENT_PORT:-3000}   set CLIENT_BIND to a LAN/tailnet IP to share it
+#   admin   ${ADMIN_BIND:-127.0.0.1}:${ADMIN_PORT:-3001}     keep 127.0.0.1; reach it via `tailscale serve`
+# postgres and backend-api publish no ports: only the other containers can reach them.
+# Networks are split (bottom of file): cloudflared and the client can't reach the admin.
+#
+# Data lives in host folders (bind mounts), not Docker volumes, so you choose the disk:
+#   PGDATA_DIR, MEDIA_DIR_HOST, MODELS_DIR_HOST  (defaults under ./data/docker/)
+# Create them before the first start, owned by RYCHI_UID:RYCHI_GID (README, "Deploy").
+# Compose refuses to start if one is missing, instead of creating it owned by root.
+#
+# Memory: the worker needs about 2-4 GB while BiRefNet cuts out a photo (up to ~1 min each on
+# CPU), and decoding one large HEIC photo can briefly take ~600 MB more. WORKER_MEM_LIMIT and
+# WORKER_CPUS cap it so other apps on a shared server keep running.
+# For local development use docker-compose.dev.yml (Postgres only) instead.
+
+name: rychi
+
+x-backend: &backend
+  build: ./backend
+  image: rychi-backend
+  restart: unless-stopped
+  # Runs as your user, so the files in the data folders stay yours (no sudo needed).
+  user: "${RYCHI_UID:-1000}:${RYCHI_GID:-1000}"
+  environment:
+    DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://rychi:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/rychi}
+    MEDIA_DIR: /data/media
+    MODELS_DIR: /data/models
+    # Empty Immich / llama-swap settings are fine: the admin status line then says
+    # "Immich is not configured" and new charms get placeholder names.
+    IMMICH_URL: ${IMMICH_URL:-}
+    IMMICH_API_KEY: ${IMMICH_API_KEY:-}
+    IMMICH_ALBUM: ${IMMICH_ALBUM:-Charms}
+    IMMICH_POLL_SECONDS: ${IMMICH_POLL_SECONDS:-900}
+    LLAMA_SWAP_URL: ${LLAMA_SWAP_URL:-}
+    LLAMA_SWAP_MODEL: ${LLAMA_SWAP_MODEL:-}
+    LLAMA_SWAP_VISION_MODEL: ${LLAMA_SWAP_VISION_MODEL:-}
+    LLAMA_SWAP_API_KEY: ${LLAMA_SWAP_API_KEY:-}
+    LLAMA_SWAP_TIMEOUT_MS: ${LLAMA_SWAP_TIMEOUT_MS:-300000}
+    LLAMA_SWAP_DISABLE_THINKING: ${LLAMA_SWAP_DISABLE_THINKING:-true}
+    ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN in .env}
+    CLIENT_REVALIDATE_URL: http://client:3000/api/revalidate
+    REVALIDATE_TOKEN: ${REVALIDATE_TOKEN:?set REVALIDATE_TOKEN in .env}
+  volumes:
+    - type: bind
+      source: ${MEDIA_DIR_HOST:-./data/docker/media}
+      target: /data/media
+      bind: { create_host_path: false }
+    - type: bind
+      source: ${MODELS_DIR_HOST:-./data/docker/models}
+      target: /data/models
+      bind: { create_host_path: false }
+  extra_hosts:
+    # llama-swap running on the Docker host itself: LLAMA_SWAP_URL=http://host.docker.internal:<port>
+    - "host.docker.internal:host-gateway"
+  networks: [db, app]
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    # Same user as the backend: the database folder stays yours (the image supports this).
+    user: "${RYCHI_UID:-1000}:${RYCHI_GID:-1000}"
+    environment:
+      POSTGRES_USER: rychi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: rychi
+    volumes:
+      - type: bind
+        source: ${PGDATA_DIR:-./data/docker/pgdata}
+        target: /var/lib/postgresql/data
+        bind: { create_host_path: false }
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rychi -d rychi"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [db]
+    # No ports: only the backend reaches the database.
+
+  backend-api:
+    <<: *backend
+    command: ["api"] # runs migrations, then serves on :8000 (internal only, no ports)
+    networks: [db, app, admin] # the only service the admin can reach
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+
+  backend-worker:
+    <<: *backend
+    command: ["worker"]
+    depends_on:
+      backend-api:
+        condition: service_healthy # waits for the migrations
+    # A cutout plus a cold AI call (model loading) can take ~5 min; let it finish before a kill.
+    stop_grace_period: 6m
+    mem_limit: ${WORKER_MEM_LIMIT:-6g}
+    cpus: ${WORKER_CPUS:-4}
+
+  client:
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+    image: rychi-client
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: http://backend-api:8000
+      REVALIDATE_TOKEN: ${REVALIDATE_TOKEN:?set REVALIDATE_TOKEN in .env}
+    ports:
+      # 127.0.0.1 by default. To share it on your LAN or tailnet, set CLIENT_BIND to that IP.
+      # cloudflared reaches the client over the Docker network, whatever this says.
+      - "${CLIENT_BIND:-127.0.0.1}:${CLIENT_PORT:-3000}:3000"
+    networks: [edge, app]
+    depends_on:
+      backend-api:
+        condition: service_healthy
+    healthcheck:
+      # A static file: no backend call, so a backend hiccup doesn't mark the site unhealthy.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/icon.svg').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+
+  admin:
+    build:
+      context: .
+      dockerfile: admin/Dockerfile
+      args:
+        # Built into the image: change it, then `docker compose build admin`.
+        ADMIN_ALLOWED_ORIGINS: ${ADMIN_ALLOWED_ORIGINS:-}
+    image: rychi-admin
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: http://backend-api:8000
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN in .env}
+      ADMIN_ALLOWED_LOGINS: ${ADMIN_ALLOWED_LOGINS:-}
+      # Header-less requests (tagged devices) get in as ADMIN_TRUSTED_USER. Only safe with
+      # ADMIN_BIND=127.0.0.1 and access solely through `tailscale serve` (README).
+      ADMIN_TRUST_TAILNET: ${ADMIN_TRUST_TAILNET:-false}
+      ADMIN_TRUSTED_USER: ${ADMIN_TRUSTED_USER:-owner}
+      ADMIN_TIME_ZONE: ${ADMIN_TIME_ZONE:-Asia/Ho_Chi_Minh}
+    ports:
+      # The admin trusts the Tailscale-User-Login header. Never bind this to 0.0.0.0 or a LAN
+      # address: anyone who can reach the port could fake that header.
+      - "${ADMIN_BIND:-127.0.0.1}:${ADMIN_PORT:-3001}:3001"
+    networks: [admin]
+    depends_on:
+      backend-api:
+        condition: service_healthy
+    healthcheck:
+      # /healthz answers 200 without the auth proxy or the backend (admin/app/healthz/route.ts).
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0 # pinned; check for newer releases now and then
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - client
+    networks: [edge] # shares no network with the admin or the backend
+    # In the Cloudflare dashboard, point the tunnel's public hostname at http://client:3000.
+    # Only the client: never route the admin, backend or database through the tunnel.
+
+networks:
+  # Split so that what faces the internet can't reach what has no login:
+  #   edge   client + cloudflared        (the tunnel only ever sees the public site)
+  #   app    client + backend-api + backend-worker (site data; worker's revalidate calls to the
+  #          client; outbound traffic to Immich on the LAN and llama-swap via host-gateway)
+  #   admin  admin + backend-api         (the admin has no login in trust mode: nothing public joins)
+  #   db     postgres + backend          (internal: no outside access at all)
+  edge:
+  app:
+  admin:
+  db:
+    internal: true
