@@ -232,6 +232,9 @@ By default the site is published only on the server itself (`CLIENT_BIND=127.0.0
   Open `http://192.168.27.79:3000`.
 - **On your tailnet only:** set `CLIENT_BIND` to the server's Tailscale IP (`tailscale ip -4`).
   Open `http://<that ip>:3000`.
+- **On both (what `ubuntu-hpe` does):** keep `CLIENT_BIND=192.168.27.79` for the LAN and add an HTTPS
+  route on the tailnet: `tailscale serve --bg --https=8444 http://192.168.27.79:3000`, then open
+  **https://hpe-ubuntu.tail4ed3a9.ts.net:8444**. Remove it with `tailscale serve --https=8444 off`.
 
 **Going public, when you decide to:** Cloudflare Tunnel. Only the public site goes through the
 tunnel; the admin, backend and database never do. `CLIENT_BIND` can stay as it is, because the
