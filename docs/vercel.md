@@ -11,14 +11,17 @@ and the canonical `NEXT_PUBLIC_SITE_URL` without a trailing slash.
 Use separate revalidation secrets for preview and production.
 Never put gateway credentials in a URL or a public variable.
 
-Use `vercel deploy --environment preview` and verify both language
-catalogs, details, photos and assistance before `vercel deploy --prod`.
-Check that the CLI reports Preview, especially on a newly created project.
+GitHub pushes to `RyChi3005/rychi-handcrafting` on `main` trigger production
+deployments at https://rychi-handcrafting.vercel.app. For a preview, push
+a feature branch and check the Vercel status on GitHub. Verify both language
+catalogs, details, photos and assistance before merging. After merging,
+confirm the production deployment shows the merge commit in Vercel.
+A separate CLI deployment is unnecessary for a successful Git deployment.
+
 The build fails if no charms can be retrieved. Check gateway connectivity
 and authentication before retrying. For an existing release, restore the
 last known good production deployment from the Vercel dashboard.
 
-When the GitHub integration is connected, main is the production branch.
 For private repositories, check that the author of the pushed commit
 has access to the Vercel team. Keep preview credentials limited to trusted
 contributors. Never disable deployment protection to test a preview.
