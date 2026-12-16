@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { backendUrl } from "@/lib/backend";
+import { backendFetch, backendUrl } from "@/lib/backend";
 
 /**
  * Public window onto the backend's charm photos: /media/{imageId}/{variant}.
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/media
   const timer = setTimeout(() => controller.abort(), HEADERS_TIMEOUT_MS);
   let res: Response;
   try {
-    res = await fetch(url, { headers, cache: "no-store", signal: controller.signal });
+    res = await backendFetch(url, { headers, cache: "no-store", signal: controller.signal });
   } catch {
     return new Response("Unavailable", { status: 502, headers: { "content-type": "text/plain" } });
   } finally {

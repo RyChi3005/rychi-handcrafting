@@ -1,5 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { backendUrl } from "./backend";
+import { backendFetch, backendUrl } from "./backend";
 import { MAX_REF_LENGTH, parseRef } from "./ref";
 
 /**
@@ -59,7 +59,7 @@ async function fetchLibrary(): Promise<Fetched<ItemOut[]>> {
   "use cache";
   cacheTag("library");
   try {
-    const res = await fetch(`${backendUrl()}/public/items`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const res = await backendFetch(`${backendUrl()}/public/items`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!res.ok) throw new Error(`status ${res.status}`);
     const data = (await res.json()) as ItemOut[];
     cacheLife("hours");
@@ -75,7 +75,7 @@ async function fetchItem(ref: string): Promise<Fetched<ItemDetail | null>> {
   "use cache";
   cacheTag("library");
   try {
-    const res = await fetch(`${backendUrl()}/public/items/${encodeURIComponent(ref)}`, {
+    const res = await backendFetch(`${backendUrl()}/public/items/${encodeURIComponent(ref)}`, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (res.status === 404) {

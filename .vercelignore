@@ -1,0 +1,7 @@
+admin/
+backend/
+docs/
+.claude/
+docker-compose*.yml
+**/.env*
+**/*.tsbuildinfo

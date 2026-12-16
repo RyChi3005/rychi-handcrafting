@@ -9,7 +9,7 @@ export const brand = {
    * Public site origin used in inquiry links, e.g. "https://rychi.example".
    * Leave null to use the visitor's current origin.
    */
-  siteUrl: null as string | null,
+  siteUrl: process.env.NEXT_PUBLIC_SITE_URL || null,
 };
 
 /** Currency suggested for a custom request budget, chosen by language. */

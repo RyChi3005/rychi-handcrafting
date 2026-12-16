@@ -1,5 +1,5 @@
 import { connection, type NextRequest } from "next/server";
-import { backendUrl } from "@/lib/backend";
+import { backendFetch, backendUrl } from "@/lib/backend";
 import { readTextCapped } from "@/lib/read-capped";
 
 /**
@@ -25,7 +25,7 @@ export async function GET() {
   await connection(); // ask the backend at request time, not at build time
   let enabled = false;
   try {
-    const res = await fetch(`${backendUrl()}/assist`, {
+    const res = await backendFetch(`${backendUrl()}/assist`, {
       cache: "no-store",
       signal: AbortSignal.timeout(STATUS_TIMEOUT_MS),
     });
@@ -39,7 +39,7 @@ export async function GET() {
 
 /** Cloudflare Tunnel sets cf-connecting-ip; otherwise trust the first x-forwarded-for hop. */
 function visitorIp(request: NextRequest): string | null {
-  const cf = request.headers.get("cf-connecting-ip")?.trim();
+  const cf = !process.env.VERCEL && request.headers.get("cf-connecting-ip")?.trim();
   if (cf) return cf;
   return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
 }
@@ -50,11 +50,11 @@ export async function POST(request: NextRequest) {
 
   const headers: Record<string, string> = { "content-type": "application/json" };
   const ip = visitorIp(request);
-  if (ip) headers["x-forwarded-for"] = ip;
+  if (ip) headers[process.env.BACKEND_GATEWAY_TOKEN ? "x-rychi-visitor" : "x-forwarded-for"] = ip;
 
   let res: Response;
   try {
-    res = await fetch(`${backendUrl()}/assist`, {
+    res = await backendFetch(`${backendUrl()}/assist`, {
       method: "POST",
       headers,
       body,

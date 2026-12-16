@@ -20,6 +20,7 @@ const PLACEHOLDER_REF = "0-placeholder";
 
 export async function generateStaticParams() {
   const items = await getLibrary();
+  if (process.env.VERCEL && !items.length) throw new Error("Cannot deploy without published charms");
   const refs = items.length ? items.map((item) => item.ref) : [PLACEHOLDER_REF];
   return locales.flatMap((lang) => refs.map((ref) => ({ lang, ref })));
 }
